@@ -2,7 +2,7 @@
 // Evaluated in the music.apple.com web player that the app hosts in a
 // WKWebView. Drives the page's own MusicKit instance.
 (() => {
-  const VERSION = 6;
+  const VERSION = 7;
   // Changes whenever the page (and so the player's volume) was reloaded.
   const BRIDGE = Math.random().toString(36).slice(2);
   if (window.__lt && window.__lt.version === VERSION) return 'already installed';
@@ -182,15 +182,39 @@
     return false;
   };
 
+  // MusicKit leaves the player empty (no song, no duration) until the queue
+  // is played, so a paused song is started silently and paused right away:
+  // then it shows up, holds its position, and Play continues from there.
+  const loadPaused = async (i) => {
+    const volume = i.volume;
+    i.volume = 0;
+    try {
+      await i.play();
+      await waitFor(() => i.isPlaying && i.currentPlaybackDuration > 0, 8000);
+      await i.pause();
+    } finally {
+      // Unless it was changed meanwhile.
+      if (i.volume === 0) i.volume = volume;
+    }
+  };
+
   const playSong = async ({ id, positionMs, play }) => {
     const i = need();
     await i.setQueue({ song: String(id), startPlaying: !!play });
+    if (!play) {
+      await loadPaused(i);
+      // Not past the end (a preview is shorter than the song), which would
+      // empty the player again.
+      const last = Math.max(0, (i.currentPlaybackDuration || 0) - 1);
+      await i.seekToTime(Math.min(Math.max(0, positionMs) / 1000, last));
+      return { ok: true };
+    }
     if (positionMs > 1000) {
       // Seeking before the item has loaded is ignored, so wait for it.
       await waitFor(() => i.currentPlaybackDuration > 0, 8000);
       await i.seekToTime(positionMs / 1000);
     }
-    if (play && !i.isPlaying) await i.play();
+    if (!i.isPlaying) await i.play();
     return { ok: true };
   };
 

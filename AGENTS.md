@@ -76,6 +76,7 @@ SyncEngine (MainActor, ObservableObject) ── RelayClient (URLSessionWebSocket
 - **Qobuz control is a hack**: SIGUSR1 opens Node's inspector on 127.0.0.1:9229 (or another port; found via lsof). It depends on Qobuz's internal Redux shape and action names (tested on Qobuz 8.3.0). Any Qobuz update can break `js/qobuz-page.js`.
 - Two app versions on one Mac fight over the Qobuz page bridge (each installs its own `VERSION`). Don't run old and new builds at once.
 - Apple Music audio plays in WebKit's GPU process; per-app mixers see it under ListenTogether. Use the in-app volume.
+- MusicKit stays empty (no song, no duration) after `setQueue` until it plays, so `js/apple.js` starts a paused song silently and pauses it (`loadPaused`).
 - New trycloudflare hostnames can get cached as NXDOMAIN by resolvers if handed out too early; that's why `waitUntilPublic` exists.
 - SwiftUI `Window` scene would quit the app when its window closes; `applicationShouldTerminateAfterLastWindowClosed` returns false on purpose.
 - The `MusicPlayer` protocol and players are `@MainActor`; keep UI-touching and WebKit work on the main actor.
